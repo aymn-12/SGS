@@ -15,9 +15,13 @@ import doctorRoutes from './routes/doctorRoutes.js';
 import timetableRoutes from './routes/timetableRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
+import settingRoutes from './routes/settingRoutes.js';
+import departmentRoutes from './routes/departmentRoutes.js';
+import organizationRoutes from './routes/organizationRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
+app.disable('x-powered-by');
 
 // 1. Security Headers (Helmet)
 app.use(
@@ -47,7 +51,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   })
 );
 
@@ -57,8 +61,8 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // 5. Body Parsers with Payload Size Limits (Prevent DoS)
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+app.use(express.json({ limit: '50kb' }));
+app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 
 // 6. NoSQL Injection Sanitization (Removes $ and . from inputs)
 app.use(sanitizeNoSQL);
@@ -111,6 +115,9 @@ app.use('/api/doctors', doctorRoutes);
 app.use('/api/timetables', timetableRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/audit-logs', auditRoutes);
+app.use('/api/settings', settingRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/organizations', organizationRoutes);
 
 // 404 Catch-All
 app.use((req, res) => {

@@ -1,11 +1,19 @@
 import Redis from 'ioredis';
 
+let lastPublisherWarn = 0;
+let lastSubscriberWarn = 0;
+
 const redisConfig = {
   host: process.env.REDIS_HOST || '127.0.0.1',
   port: parseInt(process.env.REDIS_PORT || '6379', 10),
   password: process.env.REDIS_PASSWORD || undefined,
   lazyConnect: true,
   maxRetriesPerRequest: 1,
+  enableOfflineQueue: false,
+  retryStrategy(times) {
+    // محاولة إعادة اتصال لطيفة تتباطأ تدريجياً (حتى 15 ثانية) حتى يستعيد النظام الاتصال تلقائياً عند تشغيل Redis لاحقاً
+    return Math.min(times * 2000, 15000);
+  },
 };
 
 export const redis = new Redis(redisConfig);
@@ -16,11 +24,23 @@ redis.on('connect', () => {
 });
 
 redis.on('error', (err) => {
-  console.warn(`[Redis] Publisher warning: ${err.message}`);
+  const now = Date.now();
+  if (now - lastPublisherWarn > 30000) {
+    lastPublisherWarn = now;
+    console.warn(`[Redis] Publisher warning: ${err.message}`);
+  }
 });
 
 redisSubscriber.on('connect', () => {
   console.log('[Redis] Subscriber connected successfully');
+});
+
+redisSubscriber.on('error', (err) => {
+  const now = Date.now();
+  if (now - lastSubscriberWarn > 30000) {
+    lastSubscriberWarn = now;
+    console.warn(`[Redis] Subscriber warning: ${err.message}`);
+  }
 });
 
 export const connectRedis = async (io) => {
@@ -31,13 +51,19 @@ export const connectRedis = async (io) => {
     // Subscribe to timetable completion notifications from Python Solver
     await redisSubscriber.subscribe('timetable_channel');
 
-    redisSubscriber.on('message', (channel, message) => {
+    redisSubscriber.on('message', async (channel, message) => {
       if (channel === 'timetable_channel') {
         try {
           const data = JSON.parse(message);
           console.log(`[Redis Pub/Sub] Received completion for timetable ${data.timetableId}`);
 
-          // Broadcast to connected Next.js clients via Socket.io
+          if (redis.status === 'ready') {
+            const keys = await redis.keys('cache:timetables:*');
+            if (keys.length > 0) {
+              await redis.del(...keys);
+            }
+          }
+
           if (io) {
             io.emit('timetable_generation_completed', data);
           }

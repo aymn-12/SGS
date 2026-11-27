@@ -11,8 +11,8 @@ const getBrevoClient = () => {
 /**
  * Base email sending function via Brevo Transactional Email API.
  */
-export const sendEmail = async ({ to, toName, subject, htmlContent }) => {
-  const senderName = process.env.BREVO_SENDER_NAME || 'نظام الجداول الأكاديمية - SGS';
+export const sendEmail = async ({ to, toName, subject, htmlContent, textContent }) => {
+  const senderName = process.env.BREVO_SENDER_NAME || 'ATS-System';
   const senderEmail = process.env.BREVO_SENDER_EMAIL || 'notifications@sgs-academic.edu';
 
   const client = getBrevoClient();
@@ -20,7 +20,6 @@ export const sendEmail = async ({ to, toName, subject, htmlContent }) => {
   if (!client) {
     console.log(`[Brevo Email - Mock Mode] Email would be sent to: ${to} (${toName})`);
     console.log(`  📧 Subject: ${subject}`);
-    console.log(`  💡 Notice: Set a valid BREVO_API_KEY in .env for live transmission.`);
     return { success: true, mocked: true, messageId: `mock_${Date.now()}` };
   }
 
@@ -30,151 +29,162 @@ export const sendEmail = async ({ to, toName, subject, htmlContent }) => {
       to: [{ email: to, name: toName || to }],
       subject,
       htmlContent,
+      ...(textContent && { textContent }),
     });
 
     console.log(`[Brevo Email] Successfully sent email to ${to} (MessageId: ${response?.messageId || 'OK'})`);
     return { success: true, messageId: response?.messageId };
   } catch (error) {
     console.error(`[Brevo Email Error] Failed to send email to ${to}: ${error.message}`);
-    return { success: false, error: error.message };
+    return { success: false, error: error.message, details: error.body };
   }
 };
 
 /**
- * Send Lecture Rescheduled Email Notification to Doctor.
+ * Practical, mobile-friendly Lecture Rescheduled Notification Email.
  */
 export const sendLectureRescheduledEmail = async ({
   doctorEmail,
   doctorName,
+  departmentName = 'قسم علوم الحاسوب',
+  courseCode = 'CS401',
   courseName,
+  lectureType = 'نظري',
+  stageName = 'المرحلة الرابعة (صباحي)',
+  studentCount = 40,
   roomName,
+  buildingName = 'المبنى الرئيسي',
   dayName,
   timeSlot,
+  oldDayName = null,
+  oldTimeSlot = null,
+  oldRoomName = null,
+  coordinatorName = 'مقررية القسم',
+  portalUrl = process.env.CLIENT_URL || 'http://localhost:3000',
 }) => {
-  const subject = `⚠️ تنبيه هام: تعديل موعد محاضرة [${courseName}]`;
+  const refCode = `SGS-${Math.floor(1000 + Math.random() * 9000)}`;
+  const subject = `تعديل موعد محاضرة: [${courseCode}] ${courseName} - ${dayName} (${timeSlot})`;
+
+  const oldTextLine =
+    oldDayName && oldTimeSlot
+      ? `\nالموعد السابق (ملغى): ${oldDayName} | ${oldTimeSlot} | ${oldRoomName || ''}`
+      : '';
+
+  const oldHtmlLine =
+    oldDayName && oldTimeSlot
+      ? `<p style="margin: 12px 0; color: #b91c1c;"><strong>الموعد السابق (ملغى):</strong> <s>${oldDayName} — ${oldTimeSlot} (${oldRoomName || ''})</s></p>`
+      : '';
+
+  const textContent = `
+سعادة ${doctorName} المحترم،
+تحية طيبة،
+
+تم تعديل موعد ومكان المحاضرة التالية بواسطة (${coordinatorName}):
+
+- المادة: [${courseCode}] ${courseName} (${lectureType})
+- المرحلة: ${stageName} (${studentCount} طالب)
+- الموعد الجديد: يوم ${dayName} — الساعة ${timeSlot}
+- القاعة الجديدة: ${roomName} (${buildingName})${oldTextLine}
+
+* تم التحقق آلياً من خلو هذا الموعد من أي تعارض مع جدولكم أو القاعة أو المرحلة.
+
+لمراجعة الجدول الأسبوعي: ${portalUrl}/dashboard/schedule
+رقم الإشعار المرجعي: #${refCode} | ${departmentName}
+  `.trim();
 
   const htmlContent = `
-    <!DOCTYPE html>
-    <html dir="rtl" lang="ar">
-    <head>
-      <meta charset="utf-8">
-      <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333; direction: rtl; }
-        .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); }
-        .header { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 30px 20px; text-align: center; }
-        .header h1 { margin: 0; font-size: 22px; font-weight: 700; }
-        .badge { display: inline-block; background: #fef08a; color: #854d0e; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; margin-top: 10px; }
-        .content { padding: 30px 25px; line-height: 1.8; }
-        .greeting { font-size: 17px; font-weight: 600; margin-bottom: 15px; color: #1e293b; }
-        .details-card { background: #f8fafc; border: 1px solid #e2e8f0; border-right: 5px solid #2563eb; border-radius: 8px; padding: 20px; margin: 20px 0; }
-        .detail-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px; }
-        .detail-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        .detail-label { color: #64748b; font-weight: 600; }
-        .detail-val { color: #0f172a; font-weight: 700; }
-        .footer { background: #f1f5f9; padding: 20px; text-align: center; font-size: 13px; color: #64748b; border-top: 1px solid #e2e8f0; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1>نظام الجداول الأكاديمية الذكي</h1>
-          <div class="badge">إشعار إعادة جدولة محاضرة</div>
-        </div>
-        <div class="content">
-          <div class="greeting">سعادة الدكتور / ${doctorName}، تحية طيبة وبعد،</div>
-          <p>نحيطكم علماً بأنه قد تم تحديث موعد المحاضرة المذكورة أدناه بناءً على متطلبات القسم الأكاديمي، وتفاصيل الموعد والمكان الجديد هي كالتالي:</p>
-          
-          <div class="details-card">
-            <div class="detail-row">
-              <span class="detail-label">📚 المادة الدراسية:</span>
-              <span class="detail-val">${courseName}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">📍 القاعة / المختبر الجديد:</span>
-              <span class="detail-val" style="color: #2563eb;">${roomName}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">📅 اليوم:</span>
-              <span class="detail-val">${dayName}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">⏰ التوقيت الجديد:</span>
-              <span class="detail-val" style="color: #16a34a;">${timeSlot}</span>
-            </div>
-          </div>
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 16px; font-family: Tahoma, Arial, sans-serif; font-size: 15px; line-height: 1.7; direction: rtl; text-align: right;">
+  <div style="max-width: 560px; margin: 0 auto;">
+    <p style="margin: 0 0 12px;"><strong>سعادة ${doctorName} المحترم،</strong></p>
+    <p style="margin: 0 0 16px;">تم اعتماد تعديل على موعد ومكان محاضرتكم بواسطة <strong>${coordinatorName}</strong>:</p>
 
-          <p style="font-size: 14px; color: #64748b;">يرجى التفضل بمراجعة جدولكم الدراسي عبر المنظومة أو تطبيق الهاتف للتأكد من المواعيد المحدثة.</p>
-        </div>
-        <div class="footer">
-          تم إرسال هذا البريد تلقائياً عبر خدمة <strong>Brevo</strong> التابعة لمنظومة SGS الأكاديمية.<br>
-          جميع الحقوق محفوظة &copy; ${new Date().getFullYear()}
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+    <div style="border-right: 3px solid #2563eb; padding: 4px 14px; margin: 16px 0;">
+      <p style="margin: 6px 0;"><strong>المادة:</strong> [${courseCode}] ${courseName} (${lectureType})</p>
+      <p style="margin: 6px 0;"><strong>المرحلة:</strong> ${stageName} (${studentCount} طالب)</p>
+      <p style="margin: 6px 0;"><strong>اليوم والتوقيت الجديد:</strong> ${dayName} — <strong>${timeSlot}</strong></p>
+      <p style="margin: 6px 0;"><strong>القاعة الجديدة:</strong> ${roomName} (${buildingName})</p>
+    </div>
+
+    ${oldHtmlLine}
+
+    <p style="margin: 16px 0; font-size: 13.5px;">✓ تم التحقق آلياً من خلو الموعد من أي تعارض مع جدولكم أو القاعة أو المرحلة.</p>
+
+    <p style="margin: 18px 0;">
+      <a href="${portalUrl}/dashboard/schedule" style="color: #2563eb; font-weight: bold; text-decoration: underline;">عرض الجدول الأسبوعي في النظام &larr;</a>
+    </p>
+
+    <hr style="border: none; border-top: 1px solid #cbd5e1; margin: 20px 0;">
+    <p style="margin: 0; font-size: 12px; color: #64748b;">
+      ${departmentName} &bull; نظام تنظيم الجداول (ATS-System) &bull; مرجع #${refCode}
+    </p>
+  </div>
+</body>
+</html>
+  `.trim();
 
   return await sendEmail({
     to: doctorEmail,
     toName: doctorName,
     subject,
     htmlContent,
+    textContent,
   });
 };
 
 /**
- * Send Official Timetable Published Email.
+ * Practical, mobile-friendly Official Timetable Published Email.
  */
 export const sendTimetablePublishedEmail = async ({
   doctorEmail,
   doctorName,
   department,
   semester,
+  portalUrl = process.env.CLIENT_URL || 'http://localhost:3000',
 }) => {
-  const subject = `📢 اعتماد ونشر الجدول الدراسي الرسمي - قسم ${department}`;
+  const subject = `اعتماد الجدول الدراسي الرسمي: ${department} (${semester})`;
+
+  const textContent = `
+سعادة ${doctorName} المحترم،
+
+نحيطكم علماً بأنه تم اعتماد ونشر الجدول الدراسي الرسمي لـ ${department} (الفصل: ${semester}) بنسبة تعارض 0%.
+تمت مراعاة أوقات التفرغ والاعتذارات المسجلة من قبلكم مسبقاً.
+
+للاطلاع على جدولكم الشخصي: ${portalUrl}/dashboard/schedule
+  `.trim();
 
   const htmlContent = `
-    <!DOCTYPE html>
-    <html dir="rtl" lang="ar">
-    <head>
-      <meta charset="utf-8">
-      <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333; direction: rtl; }
-        .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); }
-        .header { background: linear-gradient(135deg, #0f766e, #0d9488); color: #ffffff; padding: 30px 20px; text-align: center; }
-        .header h1 { margin: 0; font-size: 22px; font-weight: 700; }
-        .content { padding: 30px 25px; line-height: 1.8; }
-        .details-box { background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center; }
-        .footer { background: #f1f5f9; padding: 20px; text-align: center; font-size: 13px; color: #64748b; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1>نظام الجداول الأكاديمية الذكي</h1>
-          <p style="margin: 8px 0 0; opacity: 0.9;">إعلان رسمي بصدور الجدول الدراسي</p>
-        </div>
-        <div class="content">
-          <p style="font-weight: 600; font-size: 16px;">حضرة الأستاذ / ${doctorName} المحترم،</p>
-          <p>يسر عمادة الكلية ومقررية قسم <strong>${department}</strong> إعلامكم بأنه تم اعتماد ونشر الجدول الدراسي الرسمي للفصل الدراسي <strong>${semester}</strong> بنجاح.</p>
-          
-          <div class="details-box">
-            <h3 style="margin: 0 0 10px; color: #0f766e;">الجدول الدراسي أصبح متاحاً الآن</h3>
-            <p style="margin: 0; color: #475569;">يمكنكم الدخول إلى حسابكم واستعراض مواعيدكم وقاعاتكم وتصدير الجدول الخاص بكم بصيغة PDF.</p>
-          </div>
-        </div>
-        <div class="footer">
-          نظام الجداول الأكاديمية الذكي (SGS) &bull; عبر خدمة البريد Brevo
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 16px; font-family: Tahoma, Arial, sans-serif; font-size: 15px; line-height: 1.7; direction: rtl; text-align: right;">
+  <div style="max-width: 560px; margin: 0 auto;">
+    <p style="margin: 0 0 12px;"><strong>سعادة ${doctorName} المحترم،</strong></p>
+    <p style="margin: 0 0 14px;">نحيطكم علماً بأنه تم اعتماد ونشر الجدول الدراسي الرسمي لـ <strong>${department}</strong> (الفصل الدراسي: <strong>${semester}</strong>) بنسبة تعارض 0%.</p>
+    <p style="margin: 0 0 18px;">تمت مراعاة جميع أوقات التفرغ والاعتذارات المسجلة من قبلكم عند التوزيع.</p>
+    <p style="margin: 18px 0;">
+      <a href="${portalUrl}/dashboard/schedule" style="color: #2563eb; font-weight: bold; text-decoration: underline;">استعراض جدولي التدريسي &larr;</a>
+    </p>
+    <hr style="border: none; border-top: 1px solid #cbd5e1; margin: 20px 0;">
+    <p style="margin: 0; font-size: 12px; color: #64748b;">نظام تنظيم الجداول الأكاديمية (ATS-System)</p>
+  </div>
+</body>
+</html>
+  `.trim();
 
   return await sendEmail({
     to: doctorEmail,
     toName: doctorName,
     subject,
     htmlContent,
+    textContent,
   });
 };

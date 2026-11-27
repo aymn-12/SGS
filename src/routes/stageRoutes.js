@@ -15,11 +15,11 @@ router.use(protect);
 router
   .route('/')
   .get(cacheMiddleware('stages', 600), getStages)
-  .post(authorize('ADMIN', 'COORDINATOR'), createStage);
+  .post(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), createStage);
 
 router
   .route('/:id')
-  .put(authorize('ADMIN', 'COORDINATOR'), updateStage)
-  .delete(authorize('ADMIN', 'COORDINATOR'), deleteStage);
+  .put(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), updateStage)
+  .delete(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), deleteStage);
 
 export default router;

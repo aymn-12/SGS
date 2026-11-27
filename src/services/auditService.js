@@ -20,6 +20,7 @@ export const logAudit = async ({
       user: user._id,
       userName: user.fullName || 'Unknown',
       userRole: user.role || 'GUEST',
+      ...(user.organization && { organization: user.organization }),
       action,
       entityType,
       entityId: entityId.toString(),

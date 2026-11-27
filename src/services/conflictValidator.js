@@ -2,6 +2,7 @@ import { Timetable } from '../models/Timetable.js';
 import { DoctorAvailability } from '../models/DoctorAvailability.js';
 import { Room } from '../models/Room.js';
 import { Stage } from '../models/Stage.js';
+import { AcademicSetting } from '../models/AcademicSetting.js';
 
 const DAYS = [0, 1, 2, 3, 4];
 const DAY_NAMES = {
@@ -39,6 +40,27 @@ export const validateSlot = async ({
     Room.findById(roomId).select('capacity roomType isAvailable').lean(),
     Stage.findById(stageId).select('studentCount').lean(),
   ]);
+
+  if (!timetable) {
+    conflicts.push({
+      type: 'TIMETABLE_NOT_FOUND',
+      message: 'الجدول المحدد غير موجود',
+    });
+  }
+
+  if (!room) {
+    conflicts.push({
+      type: 'ROOM_NOT_FOUND',
+      message: 'القاعة المحددة غير موجودة',
+    });
+  }
+
+  if (!stage) {
+    conflicts.push({
+      type: 'STAGE_NOT_FOUND',
+      message: 'المرحلة الدراسية المحددة غير موجودة',
+    });
+  }
 
   // 1. Validate clashes against current timetable slots
   if (timetable && timetable.slots) {
@@ -139,16 +161,20 @@ export const findAlternativeSlots = async ({
   semester,
   maxSuggestions = 3,
 }) => {
-  const [timetable, docAvail, rooms, stage] = await Promise.all([
+  const [timetable, docAvail, rooms, stage, settings] = await Promise.all([
     Timetable.findById(timetableId).select('slots semester').lean(),
     semester
       ? DoctorAvailability.findOne({ doctor: doctorId, semester }).select('availability').lean()
       : null,
     Room.find({ isAvailable: true }).select('roomNumber building roomType capacity').lean(),
     Stage.findById(stageId).select('studentCount').lean(),
+    AcademicSetting.findOne({ key: 'GLOBAL_ACADEMIC_SETTINGS' }).select('workingDays timeSlots').lean(),
   ]);
 
   if (!timetable || !stage) return [];
+
+  const activeDays = settings?.workingDays?.length ? settings.workingDays : DAYS;
+  const activeTimeSlots = settings?.timeSlots?.length ? settings.timeSlots : TIME_SLOTS;
 
   const stringDocId = doctorId.toString();
   const stringStageId = stageId.toString();
@@ -189,8 +215,8 @@ export const findAlternativeSlots = async ({
   // 4. Scan available slots and assemble top recommendations
   const suggestions = [];
 
-  for (const day of DAYS) {
-    for (const slot of TIME_SLOTS) {
+  for (const day of activeDays) {
+    for (const slot of activeTimeSlots) {
       const timeKey = `${day}_${slot}`;
 
       // Check doctor availability

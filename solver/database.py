@@ -17,12 +17,30 @@ class Database:
         courses = list(self.db.courses.find({"stage": {"$in": stage_ids}}))
         rooms = list(self.db.rooms.find({"isAvailable": True}))
         availabilities = list(self.db.doctoravailabilities.find({"semester": semester}))
+        settings = self.db.academicsettings.find_one({"key": "GLOBAL_ACADEMIC_SETTINGS"})
+        time_slots = None
+        days = None
+        if settings:
+            if settings.get("workingDays"):
+                days = settings.get("workingDays")
+            if settings.get("periods"):
+                active_periods = [
+                    f"{p['startTime']}-{p['endTime']}"
+                    for p in settings["periods"]
+                    if not p.get("isPaused") and p.get("startTime") and p.get("endTime")
+                ]
+                if active_periods:
+                    time_slots = active_periods
+            if not time_slots and settings.get("timeSlots"):
+                time_slots = settings.get("timeSlots")
 
         return {
             "stages": stages,
             "courses": courses,
             "rooms": rooms,
             "availabilities": availabilities,
+            "time_slots": time_slots,
+            "days": days,
         }
 
     def save_generated_slots(self, timetable_id, generated_slots):

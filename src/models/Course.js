@@ -20,6 +20,11 @@ const courseSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
+      index: true,
+    },
     creditHours: {
       type: Number,
       required: [true, 'Credit/Weekly hours are required'],
@@ -27,7 +32,7 @@ const courseSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['THEORY', 'PRACTICAL'],
+      enum: ['THEORY', 'PRACTICAL', 'ACTIVITY'],
       default: 'THEORY',
       required: true,
     },

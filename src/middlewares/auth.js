@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
+import { Organization } from '../models/Organization.js';
 
 export const protect = async (req, res, next) => {
   let token;
@@ -16,14 +17,28 @@ export const protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'super_secret_jwt_key_sgs_academic_2026');
-    const user = await User.findById(decoded.id);
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error('JWT_SECRET is not configured');
+    }
+    const decoded = jwt.verify(token, secret);
+    const user = await User.findById(decoded.id).select('-password').lean();
 
     if (!user || !user.isActive) {
       return res.status(401).json({
         success: false,
         message: 'الحساب غير موجود أو تم تعطيله',
       });
+    }
+
+    if (user.role !== 'SUPER_ADMIN' && user.organization) {
+      const org = await Organization.findById(user.organization).select('isActive').lean();
+      if (org && !org.isActive) {
+        return res.status(403).json({
+          success: false,
+          message: 'تم إيقاف نشاط هذه المؤسسة مؤقتاً، يرجى مراجعة إدارة المنصة',
+        });
+      }
     }
 
     req.user = user;

@@ -17,7 +17,19 @@ export const cacheMiddleware = (prefix, ttlSeconds = 300) => {
       return next();
     }
 
-    const cacheKey = `cache:${prefix}:${req.originalUrl}`;
+    const orgScope =
+      req.user?.role === 'SUPER_ADMIN'
+        ? 'super'
+        : `org:${req.user?.organization || 'GLOBAL'}`;
+    const tenantScope =
+      req.user?.role === 'COORDINATOR'
+        ? `${orgScope}:dept:${req.user.department || 'NONE'}`
+        : req.user?.role === 'DOCTOR'
+          ? `${orgScope}:user:${req.user._id}`
+          : req.user?.role === 'ADMIN'
+            ? `${orgScope}:admin`
+            : 'superadmin';
+    const cacheKey = `cache:${prefix}:${tenantScope}:${req.originalUrl}`;
 
     try {
       const cachedData = await redis.get(cacheKey);
@@ -57,7 +69,11 @@ export const clearCache = async (prefix) => {
   if (!redis || redis.status !== 'ready') return;
 
   try {
-    const keys = await redis.keys(`cache:${prefix}:*`);
+    const pattern = `cache:${prefix}:*`;
+    const keys = [];
+    for await (const batch of redis.scanStream({ match: pattern, count: 100 })) {
+      if (batch.length > 0) keys.push(...batch);
+    }
     if (keys.length > 0) {
       await redis.del(...keys);
       console.log(`[Cache] Invalidation: cleared ${keys.length} keys for prefix "${prefix}"`);

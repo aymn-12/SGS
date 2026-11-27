@@ -39,7 +39,7 @@ const timetableSlotSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['THEORY', 'PRACTICAL'],
+    enum: ['THEORY', 'PRACTICAL', 'ACTIVITY'],
     default: 'THEORY',
   },
   status: {
@@ -56,6 +56,21 @@ const timetableSchema = new mongoose.Schema(
       required: true,
       trim: true,
       index: true,
+    },
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
+      index: true,
+    },
+    branch: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    effectiveFrom: {
+      type: String,
+      trim: true,
+      default: '',
     },
     semester: {
       type: String,

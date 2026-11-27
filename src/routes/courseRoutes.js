@@ -15,11 +15,11 @@ router.use(protect);
 router
   .route('/')
   .get(cacheMiddleware('courses', 600), getCourses)
-  .post(authorize('ADMIN', 'COORDINATOR'), createCourse);
+  .post(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), createCourse);
 
 router
   .route('/:id')
-  .put(authorize('ADMIN', 'COORDINATOR'), updateCourse)
-  .delete(authorize('ADMIN', 'COORDINATOR'), deleteCourse);
+  .put(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), updateCourse)
+  .delete(authorize('SUPER_ADMIN', 'ADMIN', 'COORDINATOR'), deleteCourse);
 
 export default router;

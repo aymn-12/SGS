@@ -13,10 +13,25 @@ const stageSchema = new mongoose.Schema(
       min: 1,
       max: 6,
     },
+    section: {
+      type: String,
+      trim: true,
+      default: 'الشعبة (1)',
+    },
+    branch: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     department: {
       type: String,
       required: [true, 'Department is required'],
       trim: true,
+      index: true,
+    },
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
       index: true,
     },
     studentCount: {

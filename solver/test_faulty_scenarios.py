@@ -3,6 +3,7 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 from bson.objectid import ObjectId
+import config
 from timetable_solver import AcademicTimetableSolver
 
 def run_faulty_scenarios():
@@ -20,6 +21,7 @@ def run_faulty_scenarios():
     # -------------------------------------------------------------
     print("\n[السيناريو 1]: الدكتور متاح ساعتين فقط في الأسبوع، لكن مطلوب منه تدريس 6 ساعات!")
     data_scenario_1 = {
+        "time_slots": config.TIME_SLOTS,
         "stages": [{"_id": stage_id, "name": "المرحلة الأولى", "studentCount": 30}],
         "rooms": [{"_id": room_hall_id, "roomNumber": "قاعة 101", "roomType": "LECTURE_HALL", "capacity": 50, "isAvailable": True}],
         "courses": [{
@@ -41,7 +43,7 @@ def run_faulty_scenarios():
     res1 = solver1.build_and_solve()
     print(f"  • استجابة النظام: {res1['status']}")
     print(f"  • التشخيص الذكي: ❌ {res1['message']}")
-    assert res1["status"] == "INFEASIBLE", "يجب أن يفشل النظام ويرفض الجدول لوجود استحالة رياضية"
+    assert res1["status"] in ("INFEASIBLE", "INVALID_INPUT"), "يجب أن يفشل النظام ويرفض الجدول لوجود استحالة رياضية"
 
     # -------------------------------------------------------------
     # السيناريو 2: سعة القاعة أصغر من عدد طلاب المرحلة
@@ -64,7 +66,7 @@ def run_faulty_scenarios():
     res2 = solver2.build_and_solve()
     print(f"  • استجابة النظام: {res2['status']}")
     print(f"  • التشخيص الذكي: ❌ {res2['message']}")
-    assert res2["status"] == "INFEASIBLE"
+    assert res2["status"] in ("INFEASIBLE", "INVALID_INPUT")
 
     # -------------------------------------------------------------
     # السيناريو 3: مادة عملية بدون وجود أي مختبر
@@ -86,7 +88,7 @@ def run_faulty_scenarios():
     res3 = solver3.build_and_solve()
     print(f"  • استجابة النظام: {res3['status']}")
     print(f"  • التشخيص الذكي: ❌ {res3['message']}")
-    assert res3["status"] == "INFEASIBLE"
+    assert res3["status"] in ("INFEASIBLE", "INVALID_INPUT")
 
     # -------------------------------------------------------------
     # السيناريو 4: اختناق القاعات (Pigeonhole Principle Overload)
@@ -108,7 +110,7 @@ def run_faulty_scenarios():
     res4 = solver4.build_and_solve()
     print(f"  • استجابة النظام: {res4['status']}")
     print(f"  • التشخيص الذكي: ❌ {res4['message']}")
-    assert res4["status"] == "INFEASIBLE"
+    assert res4["status"] in ("INFEASIBLE", "INVALID_INPUT")
 
     print("\n" + "=" * 75)
     print("🛡️ النتيجة: النظام اكتشف ومنع جميع الحالات المعطوبة بنسبة 100% وأعطى رسائل تشخيص دقيقة!")

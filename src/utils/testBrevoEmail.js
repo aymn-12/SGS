@@ -1,44 +1,34 @@
 import 'dotenv/config';
-import { sendLectureRescheduledEmail, sendTimetablePublishedEmail } from '../services/emailService.js';
+import { sendLectureRescheduledEmail } from '../services/emailService.js';
 
-const runBrevoTest = async () => {
+const targetEmail = process.argv[2] || 'venomalin9@gmail.com';
+
+const runBrevoLiveTest = async () => {
   console.log('===========================================================================');
-  console.log('📧 اختبار خدمة إشعارات البريد الإلكتروني عبر Brevo (Sendinblue API)');
+  console.log(`📧 إرسال إشعار واقعي حي عبر خدمة Brevo إلى: ${targetEmail}`);
   console.log('===========================================================================');
 
-  const testDoctorEmail = 'doctor_test@university.edu';
-  const testDoctorName = 'أ.د. عادل الشمري';
-
-  console.log('\n[1/2] اختبار إرسال بريد إعادة جدولة محاضرة (Reschedule Email)...');
-  const res1 = await sendLectureRescheduledEmail({
-    doctorEmail: testDoctorEmail,
-    doctorName: testDoctorName,
-    courseName: 'الذكاء الاصطناعي وتطبيقاته (CS401)',
+  const result = await sendLectureRescheduledEmail({
+    doctorEmail: targetEmail,
+    doctorName: 'د. أحمد خليل العبيدي',
+    departmentName: 'قسم علوم الحاسوب',
+    courseCode: 'CS401',
+    courseName: 'الذكاء الاصطناعي وتطبيقاته',
+    lectureType: 'نظري (Theory)',
+    stageName: 'المرحلة الرابعة (الدراسة الصباحية)',
+    studentCount: 40,
     roomName: 'مدرج الخوارزمي (Hall A)',
+    buildingName: 'المبنى الرئيسي - الطابق الثاني',
     dayName: 'الثلاثاء',
-    timeSlot: '10:15-11:45',
+    timeSlot: '10:15 - 11:45 صباحاً',
+    oldDayName: 'الأحد',
+    oldTimeSlot: '08:30 - 10:00 صباحاً',
+    oldRoomName: 'قاعة 201 (مبنى الحاسبات)',
+    coordinatorName: 'د. أسامة التميمي (مقرّر قسم علوم الحاسوب)',
   });
 
-  console.log(`  • حالة الإرسال: ${res1.success ? '✅ نجح' : '❌ فشل'}`);
-  console.log(`  • معرّف الرسالة: ${res1.messageId || 'N/A'}`);
-  if (res1.mocked) {
-    console.log('  ℹ️ ملاحظة: يعمل حالياً بوضع المحاكاة (Mock Mode) لعدم تفعيل مفتاح API حقيقي.');
-  }
-
-  console.log('\n[2/2] اختبار إرسال بريد اعتماد ونشر الجدول الرسمي (Schedule Published Email)...');
-  const res2 = await sendTimetablePublishedEmail({
-    doctorEmail: testDoctorEmail,
-    doctorName: testDoctorName,
-    department: 'علوم الحاسوب',
-    semester: 'Fall-2026',
-  });
-
-  console.log(`  • حالة الإرسال: ${res2.success ? '✅ نجح' : '❌ فشل'}`);
-  console.log(`  • معرّف الرسالة: ${res2.messageId || 'N/A'}`);
-
-  console.log('\n===========================================================================');
-  console.log('🏆 تم التحقق بنجاح من تكامل قوالب وخدمة البريد الإلكتروني Brevo!');
-  console.log('===========================================================================');
+  console.log('\n📊 نتيجة الإرسال من Brevo API:');
+  console.log(JSON.stringify(result, null, 2));
 };
 
-runBrevoTest();
+runBrevoLiveTest();

@@ -1,0 +1,46 @@
+# يشغّل هذا الملف الخدمات المساندة فقط في Docker Desktop (Redis + محرّك الجدولة Python)
+# بينما تبقى قاعدة البيانات MongoDB وسيرفرا المشروع (SGS و ats) على الجهاز محلياً
+
+name: sgs-services
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: sgs-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - sgs_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  solver:
+    build:
+      context: ./solver
+      dockerfile: Dockerfile
+    container_name: sgs-solver
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SOLVER_QUEUE_NAME: timetable_solver_tasks
+      MONGODB_URI: mongodb://host.docker.internal:27017/sgs_timetable
+    healthcheck:
+      test: ["CMD", "python", "-c", "import redis; assert redis.Redis(host='redis', port=6379).get('solver_worker_alive') == b'1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  sgs_redis_data:

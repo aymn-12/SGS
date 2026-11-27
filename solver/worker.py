@@ -17,6 +17,8 @@ def start_worker():
         host=config.REDIS_HOST,
         port=config.REDIS_PORT,
         password=config.REDIS_PASSWORD,
+        socket_connect_timeout=5,
+        socket_timeout=15,
         decode_responses=True,
     )
 
@@ -25,6 +27,9 @@ def start_worker():
 
     while True:
         try:
+            # تسجيل نبضة حياة للعامل في Redis ليتمكن الخادم من التحقق من وجوده
+            r.setex("solver_worker_alive", 15, "1")
+
             # Blocking pop from Redis list (waits until a task arrives)
             item = r.brpop(config.SOLVER_QUEUE_NAME, timeout=5)
             if item is None:
@@ -71,7 +76,7 @@ def start_worker():
             })
             r.publish("timetable_channel", notification_payload)
 
-        except redis.ConnectionError:
+        except (redis.ConnectionError, redis.TimeoutError):
             print("❌ [Worker] Redis connection failed, retrying in 5 seconds...")
             time.sleep(5)
         except Exception as e:

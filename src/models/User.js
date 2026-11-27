@@ -24,8 +24,13 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['ADMIN', 'COORDINATOR', 'DOCTOR'],
+      enum: ['SUPER_ADMIN', 'ADMIN', 'COORDINATOR', 'DOCTOR'],
       default: 'DOCTOR',
+      index: true,
+    },
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
       index: true,
     },
     department: {
